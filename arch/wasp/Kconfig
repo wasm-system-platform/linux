@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config WASP
+	def_bool y
+	select ARCH_HAS_SYSCALL_WRAPPER
+	select GENERIC_ATOMIC64
+	select GENERIC_ENTRY
+	select GENERIC_IRQ_SHOW
+	select HAVE_SYSCALL_TRACEPOINTS
+	select HAVE_PAGE_SIZE_64KB
+	select THREAD_INFO_IN_TASK
+
+config GENERIC_HWEIGHT
+	def_bool y
+
+config 32BIT
+	def_bool y
+
+config MMU
+	def_bool y
+
+config EARLY_PRINTK
+	def_bool y
+
+source "kernel/Kconfig.hz"

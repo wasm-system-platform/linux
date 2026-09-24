@@ -22,6 +22,33 @@
   in the ELF header, as required by certain architectures.
 */
 
+#ifdef CONFIG_WASP
+
+.section .init.ramfs,"",@
+
+.p2align 2
+.globl __initramfs_start
+.type __initramfs_start,@object
+__initramfs_start:
+.Lwasp_initramfs_start:
+	.incbin "usr/initramfs_inc_data"
+.Lwasp_initramfs_end:
+.size __initramfs_start, .Lwasp_initramfs_end - .Lwasp_initramfs_start
+
+.p2align 2
+.globl __initramfs_size
+.type __initramfs_size,@object
+__initramfs_size:
+#ifdef CONFIG_64BIT
+	.quad .Lwasp_initramfs_end - .Lwasp_initramfs_start
+	.size __initramfs_size, 8
+#else
+	.long .Lwasp_initramfs_end - .Lwasp_initramfs_start
+	.size __initramfs_size, 4
+#endif
+
+#else
+
 .section .init.ramfs,"a"
 __irf_start:
 .incbin "usr/initramfs_inc_data"
@@ -33,4 +60,6 @@ __initramfs_size:
 	.quad __irf_end - __irf_start
 #else
 	.long __irf_end - __irf_start
+#endif
+
 #endif

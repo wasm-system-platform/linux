@@ -67,8 +67,14 @@ cmd_link_vmlinux =							\
 	$< "$(LD)" "$(KBUILD_LDFLAGS)" "$(LDFLAGS_vmlinux)" "$@";	\
 	$(if $(ARCH_POSTLINK), $(MAKE) -f $(ARCH_POSTLINK) $@, true)
 
-targets += vmlinux.unstripped .vmlinux.export.o
-vmlinux.unstripped: scripts/link-vmlinux.sh vmlinux.o .vmlinux.export.o $(KBUILD_LDS) FORCE
+vmlinux-export-o := .vmlinux.export.o
+
+ifeq ($(SRCARCH),wasp)
+vmlinux-export-o :=
+endif
+
+targets += vmlinux.unstripped $(vmlinux-export-o)
+vmlinux.unstripped: scripts/link-vmlinux.sh vmlinux.o $(vmlinux-export-o) $(KBUILD_LDS) FORCE
 	+$(call if_changed_dep,link_vmlinux)
 ifdef CONFIG_DEBUG_INFO_BTF
 vmlinux.unstripped: $(RESOLVE_BTFIDS)
@@ -91,9 +97,18 @@ remove-symbols := -w --strip-unneeded-symbol='__mod_device_table__*'
 
 # To avoid warnings: "empty loadable segment detected at ..." from GNU objcopy,
 # it is necessary to remove the PT_LOAD flag from the segment.
+ifeq ($(SRCARCH),wasp)
+
+quiet_cmd_strip_relocs = CP      $@
+      cmd_strip_relocs = cp -f $< $@
+
+else
+
 quiet_cmd_strip_relocs = OBJCOPY $@
       cmd_strip_relocs = $(OBJCOPY) $(patsubst %,--set-section-flags %=noload,$(remove-section-y)) $< $@; \
                          $(OBJCOPY) $(addprefix --remove-section=,$(remove-section-y)) $(remove-symbols) $@
+
+endif
 
 targets += vmlinux
 vmlinux: vmlinux.unstripped FORCE
@@ -111,10 +126,19 @@ vmlinux: vmlinux.unstripped FORCE
 #
 # Strip the trailing padding bytes after extracting .modinfo to comply with
 # what kmod expects to parse.
+ifeq ($(SRCARCH),wasp)
+
+quiet_cmd_modules_builtin_modinfo = GEN     $@
+      cmd_modules_builtin_modinfo = : > $@
+
+else
+
 quiet_cmd_modules_builtin_modinfo = GEN     $@
       cmd_modules_builtin_modinfo = $(cmd_objcopy); \
                                     sed -i 's/\x00\+$$/\x00/g' $@; \
                                     chmod -x $@
+
+endif
 
 OBJCOPYFLAGS_modules.builtin.modinfo := -j .modinfo -O binary
 

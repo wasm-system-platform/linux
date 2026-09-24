@@ -1,0 +1,3 @@
+generic-y += extable.h
+generic-y += kvm_para.h
+generic-y += user.h

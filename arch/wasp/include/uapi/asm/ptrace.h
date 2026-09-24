@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: GPL-2.0+
+#ifndef _UAPI_ASM_WASP_PTRACE_H
+#define _UAPI_ASM_WASP_PTRACE_H
+
+#define PTRACE_SYSEMU 31
+#define PTRACE_SYSEMU_SINGLESTEP 32
+
+#endif /* _UAPI_ASM_WASP_PTRACE_H */

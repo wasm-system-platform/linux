@@ -12,12 +12,12 @@
 
 /*  we can't #include <linux/syscalls.h> here,
     but tell gcc to not warn with -Wmissing-prototypes  */
-asmlinkage long sys_ni_syscall(void);
+asmlinkage long sys_ni_syscall(const struct pt_regs *regs);
 
 /*
  * Non-implemented system calls get redirected here.
  */
-asmlinkage long sys_ni_syscall(void)
+asmlinkage long sys_ni_syscall(const struct pt_regs *regs)
 {
 	return -ENOSYS;
 }

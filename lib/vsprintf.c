@@ -706,7 +706,11 @@ static const char *check_pointer_msg(const void *ptr)
 	if (!ptr)
 		return "(null)";
 
-	if ((unsigned long)ptr < PAGE_SIZE || IS_ERR_VALUE(ptr))
+#ifndef CONFIG_WASP
+	if ((unsigned long)ptr < PAGE_SIZE)
+		return "(efault)";
+#endif
+	if (IS_ERR_VALUE(ptr))
 		return "(efault)";
 
 	return NULL;

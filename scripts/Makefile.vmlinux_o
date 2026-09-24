@@ -54,6 +54,17 @@ objtool-args = $(vmlinux-objtool-args-y) --link
 
 vmlinux-o-ld-args-$(CONFIG_BUILTIN_MODULE_RANGES)	+= -Map=$@.map
 
+ifeq ($(SRCARCH),wasp)
+
+quiet_cmd_ld_vmlinux.o = WASM-LD $@
+      cmd_ld_vmlinux.o = \
+	$(LD) --relocatable -o $@ \
+	$(vmlinux-o-ld-args-y) \
+	--whole-archive vmlinux.a --no-whole-archive \
+	$(KBUILD_VMLINUX_LIBS)
+
+else
+
 quiet_cmd_ld_vmlinux.o = LD      $@
       cmd_ld_vmlinux.o = \
 	$(LD) ${KBUILD_LDFLAGS} -r -o $@ \
@@ -62,6 +73,8 @@ quiet_cmd_ld_vmlinux.o = LD      $@
 	--whole-archive vmlinux.a --no-whole-archive \
 	--start-group $(KBUILD_VMLINUX_LIBS) --end-group \
 	$(cmd_objtool)
+
+endif
 
 cmd_check_function_names = $(srctree)/scripts/check-function-names.sh $@
 

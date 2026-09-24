@@ -1233,7 +1233,11 @@ KBUILD_VMLINUX_OBJS := built-in.a $(patsubst %/, %/lib.a, $(filter %/, $(libs-y)
 KBUILD_VMLINUX_LIBS := $(filter-out %/, $(libs-y))
 
 export KBUILD_VMLINUX_LIBS
-export KBUILD_LDS          := arch/$(SRCARCH)/kernel/vmlinux.lds
+ifeq ($(SRCARCH),wasp)
+export KBUILD_LDS :=
+else
+export KBUILD_LDS := arch/$(SRCARCH)/kernel/vmlinux.lds
+endif
 
 ifdef CONFIG_TRIM_UNUSED_KSYMS
 # For the kernel to actually contain only the needed exported symbols,

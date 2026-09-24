@@ -271,10 +271,26 @@ extern struct module __this_module;
 		__initcall_name(initcall, __iid, id),		\
 		__initcall_section(__sec, __iid))
 
-#define ___define_initcall(fn, id, __sec)			\
+#define ___define_initcall(fn, id, __sec)      \
+	__WASP_DEFINE_INITCALL_WRAPPER(fn, id) \
 	__unique_initcall(fn, id, __sec, __initcall_id(fn))
 
 #define __define_initcall(fn, id) ___define_initcall(fn, id, .initcall##id)
+
+#ifdef CONFIG_WASP
+
+#define __WASP_DEFINE_INITCALL_WRAPPER(fn, id)     \
+	int __used __wasp_initcall_##fn##id(void); \
+	int __used __wasp_initcall_##fn##id(void)  \
+	{                                          \
+		return fn();                       \
+	}
+
+#else
+
+#define __WASP_DEFINE_INITCALL_WRAPPER(fn, id)
+
+#endif
 
 /*
  * Early initcalls run before initializing SMP.
@@ -342,7 +358,25 @@ extern const struct obs_kernel_param __setup_start[], __setup_end[];
  * @fn returns 1 (or non-zero) if the option argument is "handled"
  * and returns 0 if the option argument is "not handled".
  */
-#define __setup(str, fn)						\
+#ifdef CONFIG_WASP
+
+#define __WASP_EARLY_PARAM_NAME(fn) __wasp_early_param_##fn
+
+#define __WASP_DEFINE_EARLY_PARAM_WRAPPER(fn)              \
+	int __used __WASP_EARLY_PARAM_NAME(fn)(char *arg); \
+	int __used __WASP_EARLY_PARAM_NAME(fn)(char *arg)  \
+	{                                                  \
+		return fn(arg);                            \
+	}
+
+#else
+
+#define __WASP_DEFINE_EARLY_PARAM_WRAPPER(fn)
+
+#endif
+
+#define __setup(str, fn)                      \
+	__WASP_DEFINE_EARLY_PARAM_WRAPPER(fn) \
 	__setup_param(str, fn, fn, 0)
 
 /*

@@ -74,7 +74,10 @@ vmlinux_link()
 		objs="${objs} .builtin-dtbs.o"
 	fi
 
-	objs="${objs} .vmlinux.export.o"
+	if [ "${SRCARCH}" != "wasp" ]; then
+		objs="${objs} .vmlinux.export.o"
+	fi
+
 	objs="${objs} init/version-timestamp.o"
 
 	if [ "${SRCARCH}" = "um" ]; then
@@ -89,7 +92,9 @@ vmlinux_link()
 		ldlibs=
 	fi
 
-	ldflags="${ldflags} ${wl}--script=${objtree}/${KBUILD_LDS}"
+	if [ -n "${KBUILD_LDS}" ]; then
+		ldflags="${ldflags} ${wl}--script=${objtree}/${KBUILD_LDS}"
+	fi
 
 	# The kallsyms linking does not need debug symbols included.
 	if [ -n "${strip_debug}" ] ; then
@@ -100,10 +105,17 @@ vmlinux_link()
 		ldflags="${ldflags} ${wl}-Map=vmlinux.map"
 	fi
 
-	${ld} ${ldflags} -o ${output}					\
-		${wl}--whole-archive ${objs} ${wl}--no-whole-archive	\
-		${wl}--start-group ${libs} ${wl}--end-group		\
-		${kallsymso} ${btf_vmlinux_bin_o} ${arch_vmlinux_o} ${ldlibs}
+
+	if [ "${SRCARCH}" = "wasp" ]; then
+		${ld} ${ldflags} --no-entry --no-gc-sections -o "${output}"	\
+			--whole-archive ${objs} ${libs} --no-whole-archive	\
+			${kallsymso} ${btf_vmlinux_bin_o} ${arch_vmlinux_o}
+	else
+		${ld} ${ldflags} -o ${output}					\
+			${wl}--whole-archive ${objs} ${wl}--no-whole-archive	\
+			${wl}--start-group ${libs} ${wl}--end-group		\
+			${kallsymso} ${btf_vmlinux_bin_o} ${arch_vmlinux_o} ${ldlibs}
+	fi
 }
 
 # generate .BTF typeinfo from DWARF debuginfo

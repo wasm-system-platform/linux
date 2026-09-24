@@ -13,6 +13,10 @@ main(int argc, char **argv)
 		fprintf(stderr, "Error: input truncated\n");
 		return 1;
 	}
+	if (memcmp(ei, "\0asm", 4) == 0) {
+		// TODO(wasm): make mk_elfconfig not run at all
+		return 0;
+	}
 	if (memcmp(ei, ELFMAG, SELFMAG) != 0) {
 		fprintf(stderr, "Error: not ELF\n");
 		return 1;
