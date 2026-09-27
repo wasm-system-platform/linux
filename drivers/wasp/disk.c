@@ -3,7 +3,6 @@
  * WASP runtime block device driver
  */
 
-#include "linux/crc32.h"
 #include <linux/blk-mq.h>
 #include <linux/blkdev.h>
 #include <linux/errno.h>
@@ -21,38 +20,29 @@
 #define WASP_DISK_MINORS 16
 
 enum wasp_disk_command {
-	CMD_IN = 256,
-	CMD_TELLG = 257,
-	CMD_SEEKG = 258,
-	CMD_OUT = 259,
-	CMD_TELLP = 260,
-	CMD_SEEKP = 261,
-	CMD_FLUSH = 262,
+	CMD_READ = 256,
+	CMD_WRITE = 257,
+	CMD_FLUSH = 258,
+	CMD_GET_SIZE = 259,
 };
-
-enum wasp_whence {
-	WHENCE_SET = 0,
-	WHENCE_CUR = 1,
-	WHENCE_END = 2,
-};
-
-struct wasp_disk_seek_cmd {
-	int result;
-	s64 pos;
-	int whence;
-	u64 new_pos;
-} __packed;
 
 struct wasp_disk_read_cmd {
 	int result;
 	void *dest;
 	size_t count;
+	u64 offset;
 } __packed;
 
-struct wasp_disk_out_cmd {
+struct wasp_disk_write_cmd {
 	int result;
 	const void *src;
 	size_t count;
+	u64 offset;
+} __packed;
+
+struct wasp_disk_get_size_cmd {
+	int result;
+	u64 size;
 } __packed;
 
 struct wasp_disk {
@@ -61,56 +51,11 @@ struct wasp_disk {
 	struct blk_mq_tag_set tag_set;
 	struct gendisk *disk;
 
-	u64 size_bytes;
-	u64 gptr;
-	u64 pptr;
-
+	u64 size;
 	struct mutex lock;
 };
 
 static int wasp_disk_major;
-
-static int wasp_disk_seekg(struct wasp_disk *wdisk, u64 pos, int whence)
-{
-	struct wasp_disk_seek_cmd cmd = {
-		.result = -1,
-		.pos = pos,
-		.whence = whence,
-		.new_pos = 0,
-	};
-	int ret;
-
-	ret = wasp_bus_io(wdisk->wdev, CMD_SEEKG, &cmd, sizeof(cmd));
-	if (ret)
-		BUG();
-
-	if (cmd.result)
-		return -EIO;
-
-	wdisk->gptr = cmd.new_pos;
-	return 0;
-}
-
-static int wasp_disk_seekp(struct wasp_disk *wdisk, u64 pos, int whence)
-{
-	struct wasp_disk_seek_cmd cmd = {
-		.result = -1,
-		.pos = pos,
-		.whence = whence,
-		.new_pos = 0,
-	};
-	int ret;
-
-	ret = wasp_bus_io(wdisk->wdev, CMD_SEEKP, &cmd, sizeof(cmd));
-	if (ret)
-		BUG();
-
-	if (cmd.result)
-		return -EIO;
-
-	wdisk->pptr = cmd.new_pos;
-	return 0;
-}
 
 static int wasp_disk_read(struct wasp_disk *wdisk, void *buf, size_t len,
 			  u64 pos)
@@ -119,52 +64,38 @@ static int wasp_disk_read(struct wasp_disk *wdisk, void *buf, size_t len,
 		.result = -1,
 		.dest = buf,
 		.count = len,
+		.offset = pos,
 	};
 	int ret;
 
-	if (wdisk->gptr != pos) {
-		ret = wasp_disk_seekg(wdisk, pos, WHENCE_SET);
-		if (ret)
-			return ret;
-	}
-
-	ret = wasp_bus_io(wdisk->wdev, CMD_IN, &cmd, sizeof(cmd));
+	ret = wasp_bus_io(wdisk->wdev, CMD_READ, &cmd, sizeof(cmd));
 	if (ret)
 		BUG();
 
 	if (cmd.result)
 		return -EIO;
 
-	wdisk->gptr += len;
 	return 0;
 }
 
 static int wasp_disk_write(struct wasp_disk *wdisk, const void *buf, size_t len,
 			   u64 pos)
 {
-	struct wasp_disk_out_cmd cmd = {
+	struct wasp_disk_write_cmd cmd = {
 		.result = -1,
 		.src = buf,
 		.count = len,
+		.offset = pos,
 	};
 	int ret;
 
-	if (wdisk->pptr != pos) {
-		ret = wasp_disk_seekp(wdisk, pos, WHENCE_SET);
-		if (ret)
-			return ret;
-	}
-
-	pr_info("WASP: disk write pos=0x%llx len=%u buf=%px crc=0x%08x\n", pos,
-		len, buf, crc32_le(~0U, buf, len));
-	ret = wasp_bus_io(wdisk->wdev, CMD_OUT, &cmd, sizeof(cmd));
+	ret = wasp_bus_io(wdisk->wdev, CMD_WRITE, &cmd, sizeof(cmd));
 	if (ret)
 		BUG();
 
 	if (cmd.result)
 		return -EIO;
 
-	wdisk->pptr += len;
 	return 0;
 }
 
@@ -178,6 +109,26 @@ static int wasp_disk_flush(struct wasp_disk *wdisk)
 		BUG();
 
 	return result ? -EIO : 0;
+}
+
+static int wasp_disk_get_size(struct wasp_disk *wdisk)
+{
+	struct wasp_disk_get_size_cmd cmd = {
+		.result = -1,
+		.size = 0,
+	};
+	int ret;
+
+	ret = wasp_bus_io(wdisk->wdev, CMD_GET_SIZE, &cmd, sizeof(cmd));
+	if (ret)
+		BUG();
+
+	if (cmd.result == 0) {
+		wdisk->size = cmd.size;
+		return 0;
+	}
+
+	return -EIO;
 }
 
 static blk_status_t wasp_disk_queue_rq(struct blk_mq_hw_ctx *hctx,
@@ -203,12 +154,12 @@ static blk_status_t wasp_disk_queue_rq(struct blk_mq_hw_ctx *hctx,
 		ret = wasp_disk_flush(wdisk);
 		mutex_unlock(&wdisk->lock);
 		blk_mq_end_request(rq, ret ? BLK_STS_IOERR : BLK_STS_OK);
-		return ret ? BLK_STS_IOERR : BLK_STS_OK;
+		return BLK_STS_OK;
 
 	default:
 		pr_info("ignoring request!\n");
-		blk_mq_end_request(rq, BLK_STS_IOERR);
-		return BLK_STS_IOERR;
+		blk_mq_end_request(rq, BLK_STS_NOTSUPP);
+		return BLK_STS_OK;
 	}
 
 	mutex_lock(&wdisk->lock);
@@ -236,7 +187,7 @@ static blk_status_t wasp_disk_queue_rq(struct blk_mq_hw_ctx *hctx,
 	mutex_unlock(&wdisk->lock);
 
 	blk_mq_end_request(rq, status);
-	return status;
+	return BLK_STS_OK;
 }
 
 static const struct blk_mq_ops wasp_disk_mq_ops = {
@@ -277,26 +228,18 @@ static int wasp_disk_probe(struct wasp_device *wdev)
 	 * This expects the runtime to return the new position in
 	 * wasp_disk_seek_cmd.new_pos after SEEK_END.
 	 */
-	ret = wasp_disk_seekg(wdisk, 0, WHENCE_END);
+	ret = wasp_disk_get_size(wdisk);
 	if (ret)
 		goto err_free;
 
-	wdisk->size_bytes = wdisk->gptr;
-
-	ret = wasp_disk_seekg(wdisk, 0, WHENCE_SET);
-	if (ret)
-		goto err_free;
-
-	wdisk->gptr = 0;
-	wdisk->pptr = 0;
-
-	if (!wdisk->size_bytes) {
-		dev_err(&wdev->dev, "disk has zero size\n");
+	if (wdisk->size < 512 || (wdisk->size & 511)) {
+		dev_err(&wdev->dev, "invalid disk size: %llu bytes\n",
+			wdisk->size);
 		ret = -ENODEV;
 		goto err_free;
 	}
 
-	sectors = wdisk->size_bytes >> SECTOR_SHIFT;
+	sectors = wdisk->size >> SECTOR_SHIFT;
 
 	wdisk->tag_set.ops = &wasp_disk_mq_ops;
 	wdisk->tag_set.nr_hw_queues = 1;
@@ -304,7 +247,7 @@ static int wasp_disk_probe(struct wasp_device *wdev)
 	wdisk->tag_set.numa_node = NUMA_NO_NODE;
 	wdisk->tag_set.cmd_size = 0;
 	wdisk->tag_set.driver_data = wdisk;
-	wdisk->tag_set.flags = 0;
+	wdisk->tag_set.flags = BLK_MQ_F_BLOCKING;
 
 	ret = blk_mq_alloc_tag_set(&wdisk->tag_set);
 	if (ret)
@@ -313,6 +256,7 @@ static int wasp_disk_probe(struct wasp_device *wdev)
 	struct queue_limits lim = {
 		.logical_block_size = 512,
 		.physical_block_size = 512,
+		.features = BLK_FEAT_WRITE_CACHE,
 	};
 
 	wdisk->disk = blk_mq_alloc_disk(&wdisk->tag_set, &lim, wdisk);
@@ -343,11 +287,12 @@ static int wasp_disk_probe(struct wasp_device *wdev)
 
 	dev_info(&wdev->dev,
 		 "registered /dev/%s size=%llu bytes sectors=%llu\n",
-		 wdisk->disk->disk_name, wdisk->size_bytes, sectors);
+		 wdisk->disk->disk_name, wdisk->size, sectors);
 
 	return 0;
 
 err_put_disk:
+	dev_set_drvdata(&wdev->dev, NULL);
 	put_disk(wdisk->disk);
 err_tag_set:
 	blk_mq_free_tag_set(&wdisk->tag_set);

@@ -85,7 +85,7 @@ long sys_call_handler(u32 pid, long nr, long arg0, long arg1, long arg2,
 	}
 			*/
 
-	//pr_info("WASP: syscall pid=%u nr=%ld\n", pid, scno);
+	pr_info("WASP: syscall pid=%u nr=%ld\n", pid, scno);
 
 	if (scno >= 0 && scno < NR_syscalls)
 		ret = sys_call_table[scno](regs);
@@ -104,7 +104,7 @@ void page_fault_handler(int pid, unsigned long fault_addr, bool is_write)
 	__attribute__((export_name("page_fault_handler")))
 {
 	struct pt_regs *regs = {};
-	//pr_info("WASP: pagefault addr=0x%lx", fault_addr);
+	pr_info("WASP: pagefault addr=0x%lx", fault_addr);
 
 	regs->entry_pid = pid;
 	regs->type = HW_ENTRY_PAGEFAULT;
