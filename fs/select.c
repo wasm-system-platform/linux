@@ -1095,10 +1095,6 @@ SYSCALL_DEFINE5(ppoll, struct pollfd __user *, ufds, unsigned int, nfds,
 	struct timespec64 ts, end_time, *to = NULL;
 	int ret;
 
-	pr_info("WASP: ppoll_time64 ufds=0x%lx nfds=%u tsp=0x%lx sigmask=0x%lx size=%zu pid=%d wasp_pid=%d\n",
-		(unsigned long)ufds, nfds, tsp, sigmask, sigsetsize,
-		current->pid, current->thread.wasp_pid);
-
 	if (tsp) {
 		if (get_timespec64(&ts, tsp))
 			return -EFAULT;
@@ -1113,7 +1109,6 @@ SYSCALL_DEFINE5(ppoll, struct pollfd __user *, ufds, unsigned int, nfds,
 		return ret;
 
 	ret = do_sys_poll(ufds, nfds, to);
-	pr_info("do_sys_poll: ret=%d", ret);
 	return poll_select_finish(&end_time, tsp, PT_TIMESPEC, ret);
 }
 
