@@ -1,7 +1,10 @@
 #ifndef _ASM_WASP_SECTIONS_H
 #define _ASM_WASP_SECTIONS_H
 
-#include <linux/types.h>
+#include <asm/processor.h>
+
+extern phys_addr_t wasp_mem_base;
+extern phys_addr_t wasp_mem_size;
 
 extern char _text[], _stext[], _etext[];
 extern char _data[], _sdata[], _edata[];
@@ -24,6 +27,12 @@ static inline bool init_section_intersects(void *virt, size_t size)
 static inline bool is_kernel_rodata(unsigned long addr)
 {
 	return false;
+}
+
+static inline bool is_kernel_core_data(unsigned long addr)
+{
+	/* TODO: this over-approximates static kernel image data */
+	return addr < wasp_mem_base;
 }
 
 static inline bool is_kernel_inittext(unsigned long addr)

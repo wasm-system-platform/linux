@@ -10,6 +10,9 @@ config WASP
 	select HAVE_PAGE_SIZE_64KB
 	select THREAD_INFO_IN_TASK
 
+config GENERIC_CSUM
+	def_bool y
+
 config GENERIC_HWEIGHT
 	def_bool y
 
