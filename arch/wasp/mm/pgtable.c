@@ -29,6 +29,10 @@ void set_ptes(struct mm_struct *mm, unsigned long vaddr, pte_t *ptep, pte_t pte,
 			unsigned long paddr = pte_pfn(pte) << PAGE_SHIFT;
 			int prot = wasp_pte_runtime_prot(pte);
 
+			if (paddr == 0) {
+				BUG();
+			}
+
 			if (wasp_mmu_map_page(mm->context.tid, vaddr, paddr,
 					      prot) != 0)
 				BUG();
@@ -45,12 +49,10 @@ void set_ptes(struct mm_struct *mm, unsigned long vaddr, pte_t *ptep, pte_t pte,
 
 void pte_clear(struct mm_struct *mm, unsigned long vaddr, pte_t *ptep)
 {
-	if (pte_present(*ptep) && vaddr >= VMALLOC_START) {
+	if (pte_present(*ptep)) {
 		unsigned long old_paddr;
 		int old_prot;
 
-		pr_info("pte_clear: tid=%d vaddr=0x%lx\n", mm->context.tid,
-			vaddr);
 		if (wasp_mmu_unmap_page(mm->context.tid, vaddr, &old_paddr,
 					&old_prot) != 0)
 			BUG();

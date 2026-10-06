@@ -101,8 +101,6 @@ unsigned long raw_copy_from_user(void *to, const void __user *from,
 		}
 
 		if (ret != 0) {
-			pr_err("raw_copy_from_user failed: pid=%u from=0x%lx copied=(%lu of %lu)\n",
-			       pid, addr, n - left, n);
 			break;
 		}
 
@@ -139,8 +137,6 @@ unsigned long raw_copy_to_user(void __user *to, const void *from,
 		}
 
 		if (ret != 0) {
-			pr_err("raw_copy_to_user failed: pid=%u to=0x%lx copied=(%lu of %lu)\n",
-			       pid, addr, n - left, n);
 			break;
 		}
 

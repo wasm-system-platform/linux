@@ -25,11 +25,14 @@ int init_new_context(struct task_struct *tsk, struct mm_struct *mm)
 
 void destroy_context(struct mm_struct *mm)
 {
+	/*
 	if (mm->context.tid == init_mm.context.tid)
 		return;
 
+	
 	if (wasp_mmu_destroy_table(mm->context.tid) != 0)
 		BUG();
+	*/
 
 	mm->context.tid = -1;
 }

@@ -166,6 +166,9 @@ static int load_wasm_binary(struct linux_binprm *bprm)
 
 	setup_new_exec(bprm);
 
+	current->mm->start_brk = USER_ADDR_MIN;
+	current->mm->brk = USER_ADDR_MIN;
+
 	ret = setup_user_stack(bprm, &sp);
 	if (ret)
 		return ret;
@@ -176,6 +179,7 @@ static int load_wasm_binary(struct linux_binprm *bprm)
 
 	wasp_process_run(pid, sp);
 
+	/* TODO: handle exit (figure out how to get exit code) */
 	__builtin_trap();
 
 	return 0;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#include "asm/mmu_context.h"
 #include <linux/entry-common.h>
 #include <linux/init_task.h>
 #include <linux/sched.h>
@@ -69,13 +70,11 @@ int copy_thread(struct task_struct *p, const struct kernel_clone_args *args)
 
 	/* User fork/clone. */
 	childregs = task_pt_regs(p);
-	*childregs = *task_pt_regs(current);
-
 	childregs->type = HW_ENTRY_CLONE;
 
 	/* TODO: handle later */
 	if (args->stack)
-		return -EINVAL;
+		BUG();
 
 	p->thread.fn = NULL;
 	p->thread.fn_arg = NULL;
@@ -114,6 +113,11 @@ struct task_struct *__switch_to(struct task_struct *prev,
 	next->thread.task = next;
 	wasp_current_task = next;
 
+	if (current->mm) {
+		if (wasp_mmu_active_table() != current->mm->context.tid)
+			BUG();
+	}
+
 	int next_cid = next->thread.wasp_cid;
 	int (*ctxt_switch)(int) = wasp_ctxt_switch;
 	int ret;
@@ -150,14 +154,12 @@ void ret_from_fork(struct thread_struct *thread)
 
 	syscall_exit_to_user_mode(regs);
 
-	if (regs->type == HW_ENTRY_CLONE) {
-		if (wasp_process_resume(current->thread.wasp_pid, 0) != 0)
-			BUG();
-	} else {
-		if (wasp_process_run(current->thread.wasp_pid,
-				     regs->execve_sp) != 0)
-			BUG();
-	}
+	BUG_ON(regs->type != HW_ENTRY_CLONE);
+
+	if (wasp_process_resume(current->thread.wasp_pid, 0) != 0)
+		BUG();
+
+	BUG();
 
 	/* TODO: get the exit code */
 	do_exit(0);

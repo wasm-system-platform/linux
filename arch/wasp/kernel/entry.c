@@ -53,6 +53,9 @@ long sys_call_handler(u32 pid, long nr, long arg0, long arg1, long arg2,
 	long scno;
 	long ret;
 
+	if (pid != current->thread.wasp_pid)
+		BUG();
+
 	regs->entry_pid = pid;
 	regs->type = HW_ENTRY_SYSCALL;
 
@@ -69,33 +72,15 @@ long sys_call_handler(u32 pid, long nr, long arg0, long arg1, long arg2,
 
 	scno = syscall_enter_from_user_mode(regs, nr);
 
-	/*
-	if (nr == __NR_execve) {
-		char buf[128];
-
-		unsigned long filename = regs->sys_call.arg0;
-
-		wasp_process_read_memory_cstring(pid, buf, filename, 128);
-
-		pr_info("WASP: execve enter wasp_pid=%d filename=%s argv=0x%lx envp=0x%lx\n",
-			current->thread.wasp_pid,
-			buf,
-			regs->sys_call.arg1,
-			regs->sys_call.arg2);
-	}
-			*/
-
-	pr_info("WASP: syscall pid=%u nr=%ld\n", pid, scno);
-
 	if (scno >= 0 && scno < NR_syscalls)
 		ret = sys_call_table[scno](regs);
-	else
+	else {
 		ret = -ENOSYS;
+	}
 
 	syscall_set_return_value(current, regs, 0, ret);
-	syscall_exit_to_user_mode(regs);
 
-	//pr_info("WASP: syscall pid=%u ret=%ld regs=0x%lx\n", pid, syscall_get_return_value(current, regs), (unsigned long)regs);
+	syscall_exit_to_user_mode(regs);
 
 	return syscall_get_return_value(current, regs);
 }
@@ -104,7 +89,6 @@ void page_fault_handler(int pid, unsigned long fault_addr, bool is_write)
 	__attribute__((export_name("page_fault_handler")))
 {
 	struct pt_regs *regs = {};
-	pr_info("WASP: pagefault addr=0x%lx", fault_addr);
 
 	regs->entry_pid = pid;
 	regs->type = HW_ENTRY_PAGEFAULT;

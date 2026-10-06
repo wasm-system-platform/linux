@@ -4,8 +4,8 @@
 pgd_t swapper_pg_dir[PTRS_PER_PGD] __aligned(PAGE_SIZE);
 char empty_zero_page[PAGE_SIZE];
 
-static phys_addr_t wasp_mem_base;
-static phys_addr_t wasp_mem_size;
+phys_addr_t wasp_mem_base;
+phys_addr_t wasp_mem_size;
 
 unsigned long wasp_kernel_tid;
 

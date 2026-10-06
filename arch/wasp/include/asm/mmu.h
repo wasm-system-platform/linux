@@ -1,8 +1,10 @@
 #ifndef _ASM_WASP_MMU_H
 #define _ASM_WASP_MMU_H
 
+#include <linux/types.h>
+
 typedef struct {
-	int tid;
+	u32 tid;
 } mm_context_t;
 
 #endif

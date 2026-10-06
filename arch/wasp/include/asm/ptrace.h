@@ -44,11 +44,6 @@ struct pt_regs {
 			unsigned long addr;
 			bool is_write;
 		} page_fault;
-
-		/* Clone */
-		struct {
-			int pid;
-		} clone;
 	};
 };
 

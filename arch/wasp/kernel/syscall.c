@@ -57,12 +57,14 @@ static long wasp_sys_mmap2(const struct pt_regs *regs)
 	unsigned long fd = regs->sys_call.arg4;
 	unsigned long pgoff = regs->sys_call.arg5;
 
+	/* TODO: veryify */
+	if (pgoff)
+		BUG();
+
 	/* pr_info("wasp_sys_mmap2: addr=%lx len=%lx prot=%lx flags=%lx fd=%ld pgoff=%lx\n",
 		addr, len, prot, flags, fd, pgoff); */
 
 	long ret = ksys_mmap_pgoff(addr, len, prot, flags, fd, pgoff);
-
-	// pr_info("wasp_sys_mmap2: ret=%lx\n", ret);
 
 	return ret;
 }

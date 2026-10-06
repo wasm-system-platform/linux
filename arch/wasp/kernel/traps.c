@@ -35,7 +35,7 @@ void show_regs(struct pt_regs *regs)
 		break;
 
 	case HW_ENTRY_CLONE:
-		pr_info("  clone: pid=%d\n", regs->clone.pid);
+		pr_info("  clone\n");
 		break;
 
 	default:

@@ -127,6 +127,9 @@ static int wasp_do_core_initcalls(void)
 {
 	int ret = 0;
 
+	WASP_DO_INITCALL(sock_init, 1);
+	WASP_DO_INITCALL(netlink_proto_init, 1);
+
 	WASP_DO_INITCALL(alloc_frozen_cpus, 1);
 	WASP_DO_INITCALL(balloon_init, 1);
 	WASP_DO_INITCALL(bpf_offload_init, 1);
@@ -169,7 +172,6 @@ static int wasp_do_core_initcalls(void)
 	WASP_DO_INITCALL(ksysfs_init, 1);
 	WASP_DO_INITCALL(memory_failure_init, 1);
 	WASP_DO_INITCALL(net_inuse_init, 1);
-	WASP_DO_INITCALL(netlink_proto_init, 1);
 	WASP_DO_INITCALL(pm_disk_init, 1);
 	WASP_DO_INITCALL(pm_init, 1);
 	WASP_DO_INITCALL(posixtimer_init, 1);
@@ -179,7 +181,6 @@ static int wasp_do_core_initcalls(void)
 	WASP_DO_INITCALL(register_xor_blocks, 1);
 	WASP_DO_INITCALL(schedutil_gov_init, 1);
 	WASP_DO_INITCALL(security_initcall_core, 1);
-	WASP_DO_INITCALL(sock_init, 1);
 	WASP_DO_INITCALL(sock_struct_check, 1);
 	WASP_DO_INITCALL(swsusp_header_init, 1);
 	WASP_DO_INITCALL(trace_events_eprobe_init_early, 1);
