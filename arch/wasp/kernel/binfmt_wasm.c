@@ -177,6 +177,7 @@ static int load_wasm_binary(struct linux_binprm *bprm)
 
 	start_thread(task_pt_regs(current), pid, sp);
 
+	BUG_ON(arch_irqs_disabled());
 	wasp_process_run(pid, sp);
 
 	/* TODO: handle exit (figure out how to get exit code) */

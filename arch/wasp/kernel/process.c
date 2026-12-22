@@ -24,6 +24,9 @@ struct task_struct *wasp_current_task = &init_task;
 int wasp_context_create(void (*entry)(void *), void *param, u32 *cid_out)
 	__attribute__((import_module("context"), import_name("create")));
 
+int wasp_context_destroy(u32 cid)
+	__attribute__((import_module("context"), import_name("destroy")));
+
 int wasp_process_run(int pid, size_t execve_stack)
 	__attribute__((import_module("process"), import_name("run")));
 
@@ -32,6 +35,9 @@ int wasp_process_clone(u32 pid, u32 *child_pid_out)
 
 int wasp_process_resume(int pid, int retval)
 	__attribute__((import_module("process"), import_name("resume")));
+
+int wasp_process_destroy(int pid)
+	__attribute__((import_module("process"), import_name("destroy")));
 
 /**
  * \brief
@@ -101,6 +107,26 @@ void start_thread(struct pt_regs *regs, unsigned long sp,
 	regs->execve_sp = execve_sp;
 }
 
+void exit_thread(struct task_struct *tsk)
+{
+	if (tsk->thread.wasp_pid > 0) {
+		if (wasp_process_destroy(tsk->thread.wasp_pid) != 0)
+			BUG();
+
+		tsk->thread.wasp_pid = 0;
+	}
+}
+
+void release_thread(struct task_struct *dead)
+{
+	if (dead->thread.wasp_cid) {
+		if (wasp_context_destroy(dead->thread.wasp_cid) != 0)
+			BUG();
+
+		dead->thread.wasp_cid = 0;
+	}
+}
+
 void flush_thread(void)
 {
 	/* Nothing to do for now. */
@@ -156,6 +182,7 @@ void ret_from_fork(struct thread_struct *thread)
 
 	BUG_ON(regs->type != HW_ENTRY_CLONE);
 
+	arch_local_irq_enable();
 	if (wasp_process_resume(current->thread.wasp_pid, 0) != 0)
 		BUG();
 

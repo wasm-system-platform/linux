@@ -2,7 +2,7 @@
 KBUILD_CFLAGS += -D__DISABLE_EXPORTS
 KBUILD_AFLAGS += -D__DISABLE_EXPORTS
 
-KBUILD_CFLAGS += -include $(srctree)/arch/wasp/include/asm/wasm_compat.h -gdwarf-2
+KBUILD_CFLAGS += -include $(srctree)/arch/wasp/include/asm/wasm_compat.h
 KBUILD_LDFLAGS += --import-memory
 
 KBUILD_DEFCONFIG := wasp_defconfig

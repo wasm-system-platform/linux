@@ -53,8 +53,10 @@ long sys_call_handler(u32 pid, long nr, long arg0, long arg1, long arg2,
 	long scno;
 	long ret;
 
-	if (pid != current->thread.wasp_pid)
+	if (pid != current->thread.wasp_pid) {
+		pr_info("WASP: pid=%d != expected_pid=%d\n", pid, current->thread.wasp_pid);
 		BUG();
+	}
 
 	regs->entry_pid = pid;
 	regs->type = HW_ENTRY_SYSCALL;
@@ -82,6 +84,7 @@ long sys_call_handler(u32 pid, long nr, long arg0, long arg1, long arg2,
 
 	syscall_exit_to_user_mode(regs);
 
+	arch_local_irq_enable();
 	return syscall_get_return_value(current, regs);
 }
 
